@@ -1,0 +1,36 @@
+# Virtual Environments
+venv/
+env/
+ENV/
+interview_ai/
+.env
+
+# Database & SQLite records
+*.db
+database/*.db
+database/askai.db
+database/intervion.db
+
+# Models & Data Chunks (Large Binary Blobs)
+chroma_db/
+sessions/
+*.gguf
+*.bin
+*.pt
+*.onnx
+*.weights
+
+# Python Cache & Bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# System & Logs
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

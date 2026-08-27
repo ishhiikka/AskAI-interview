@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AskAI - Autonomous Mock Interview Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="bg-gray-900 text-white min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        
+        <!-- Auth Screen -->
+        <div id="auth-screen" class="space-y-6">
+            <h1 class="text-4xl font-extrabold text-center bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-8 tracking-tight">AskAI</h1>
+            
+            <div class="max-w-md mx-auto">
+                <!-- Login Panel -->
+                <div id="login-panel" class="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+                    <h2 class="text-2xl font-semibold mb-4 text-gray-200">Login</h2>
+                    <form id="login-form" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Username</label>
+                            <input type="text" id="login-username" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Password</label>
+                            <input type="password" id="login-password" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition duration-200">Login</button>
+                    </form>
+                    <div class="mt-4 text-center text-sm text-gray-400">
+                        Don't have an account? <button type="button" id="btn-show-register" class="text-blue-400 hover:underline">Register here</button>
+                    </div>
+                </div>
+                
+                <!-- Register Panel -->
+                <div id="register-panel" class="hidden bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+                    <h2 class="text-2xl font-semibold mb-4 text-gray-200">Register</h2>
+                    <form id="register-form" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Full Name</label>
+                            <input type="text" id="register-name" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Email Address</label>
+                            <input type="email" id="register-email" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Username</label>
+                            <input type="text" id="register-username" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Password</label>
+                            <input type="password" id="register-password" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                        </div>
+                        <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded transition duration-200">Register</button>
+                    </form>
+                    <div class="mt-4 text-center text-sm text-gray-400">
+                        Already have an account? <button type="button" id="btn-show-login" class="text-purple-400 hover:underline">Login here</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Screen -->
+        <div id="dashboard-screen" class="hidden space-y-6 max-w-6xl mx-auto w-full">
+            <!-- User Profile Header -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-lg gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-2xl font-bold text-white shadow-md" id="user-avatar-initial">
+                        U
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-2xl font-bold text-white" id="user-full-name">Candidate Name</h1>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-900/60 text-blue-300 border border-blue-700" id="user-username">@username</span>
+                        </div>
+                        <p class="text-sm text-gray-400" id="user-email">email@example.com</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <button id="btn-new-interview" class="flex-1 sm:flex-initial bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-lg transition duration-200 shadow-md flex items-center justify-center gap-2">
+                        <span>+ New Interview</span>
+                    </button>
+                    <button id="btn-logout" class="bg-gray-700 hover:bg-red-600/80 text-gray-200 hover:text-white font-medium py-2.5 px-4 rounded-lg transition duration-200 text-sm">
+                        Logout
+                    </button>
+                </div>
+            </div>
+
+            <!-- Analytical Summary & Areas for Improvement Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Summary Card -->
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-lg flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+                            <h2 class="text-lg font-bold text-gray-200">Your Performance Summary</h2>
+                        </div>
+                        <p class="text-gray-300 text-sm leading-relaxed mb-4" id="dashboard-summary">
+                            Complete an interview to generate your AI assessment summary.
+                        </p>
+                    </div>
+                    <div class="bg-gray-900/60 p-3.5 rounded-lg border border-gray-700/60 text-xs text-gray-400" id="dashboard-recommendation-box">
+                        <strong class="text-blue-400">Key Recommendation:</strong>
+                        <span id="dashboard-recommendation" class="ml-1 text-gray-300">Start a session to receive personalized recommendations.</span>
+                    </div>
+                </div>
+
+                <!-- Areas for Improvement Card -->
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-lg flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+                            <h2 class="text-lg font-bold text-gray-200">Areas for Targeted Improvement</h2>
+                        </div>
+                        <ul class="space-y-2 text-sm text-gray-300" id="dashboard-improvements">
+                            <li class="flex items-start gap-2">
+                                <span class="text-yellow-400 mt-0.5">•</span>
+                                <span>Complete your first mock round to uncover targeted areas for growth.</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-gray-700/60 flex items-center justify-between text-xs text-gray-400">
+                        <span>Average Score: <strong class="text-white font-semibold" id="dashboard-avg-score">--/100</strong></span>
+                        <span>Total Sessions: <strong class="text-white font-semibold" id="dashboard-total-sessions">0</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Past Interviews Table Card -->
+            <div class="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-200">Interview History</h2>
+                    <span class="text-xs text-gray-400">Click a session to view report details</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-400">
+                        <thead class="text-xs text-gray-300 uppercase bg-gray-700/60 border-b border-gray-700">
+                            <tr>
+                                <th class="px-4 py-3">Date</th>
+                                <th class="px-4 py-3">Company</th>
+                                <th class="px-4 py-3">Role & Level</th>
+                                <th class="px-4 py-3">Score</th>
+                                <th class="px-4 py-3">Verdict</th>
+                                <th class="px-4 py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Session Report Modal -->
+        <div id="history-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-gray-800 border border-gray-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl overflow-y-auto max-h-[85vh]">
+                <div class="flex justify-between items-start border-b border-gray-700 pb-3">
+                    <div>
+                        <h3 class="text-2xl font-bold text-white" id="modal-company-role">Company - Role</h3>
+                        <p class="text-xs text-gray-400" id="modal-date">Date</p>
+                    </div>
+                    <button id="modal-close" class="text-gray-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+                </div>
+                
+                <div class="flex items-center justify-between bg-gray-900/80 p-4 rounded-xl border border-gray-700">
+                    <div>
+                        <div class="text-xs text-gray-400">Overall Score</div>
+                        <div class="text-3xl font-extrabold text-blue-400" id="modal-score">--/100</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-gray-400">Hiring Decision</div>
+                        <div class="text-lg font-bold text-green-400" id="modal-verdict">--</div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-semibold text-gray-200 mb-1">Executive Summary</h4>
+                    <p class="text-sm text-gray-300 bg-gray-900/50 p-3 rounded-lg border border-gray-700/60" id="modal-summary"></p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <h4 class="text-sm font-semibold text-green-400 mb-1">Demonstrated Strengths</h4>
+                        <ul class="text-xs text-gray-300 space-y-1 list-disc list-inside bg-gray-900/50 p-3 rounded-lg border border-gray-700/60" id="modal-strengths"></ul>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-semibold text-yellow-400 mb-1">Key Weaknesses</h4>
+                        <ul class="text-xs text-gray-300 space-y-1 list-disc list-inside bg-gray-900/50 p-3 rounded-lg border border-gray-700/60" id="modal-weaknesses"></ul>
+                    </div>
+                </div>
+
+                <div class="bg-blue-900/30 border border-blue-800 p-3 rounded-lg text-xs text-blue-200" id="modal-recommendation"></div>
+            </div>
+        </div>
+
+        <!-- Setup Screen -->
+        <div id="setup-screen" class="hidden space-y-6">
+            <h1 class="text-4xl font-extrabold text-center bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-8 tracking-tight">AskAI</h1>
+            
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-200">Interview Configuration</h2>
+                <form id="setup-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400">Resume (PDF)</label>
+                        <input type="file" id="resume" accept=".pdf" class="mt-1 block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400">Target Company</label>
+                        <select id="companies" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                            <option>Google</option>
+                            <option>Microsoft</option>
+                            <option>Amazon</option>
+                            <option>Meta</option>
+                            <option>Apple</option>
+                            <option>Netflix</option>
+                            <option>Uber</option>
+                            <option>Tesla</option>
+                            <option>IBM</option>
+                            <option>Oracle</option>
+                            <option>Cisco</option>
+                            <option>Intel</option>
+                            <option>AMD</option>
+                            <option>Jane Street</option>
+                            <option>Citadel</option>
+                            <option>Two Sigma</option>
+                            <option>Startup</option>
+                            <option value="Other">Other (Specify Custom Company)</option>
+                        </select>
+                        <input type="text" id="custom-company" placeholder="Enter custom company name (e.g. Palantir, Infosys, Stripe)" class="hidden mt-2 block w-full rounded bg-gray-700 border-gray-600 text-white p-2 text-sm focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Interview Round Type</label>
+                            <select id="interview_type" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                                <option value="Technical Round" selected>Technical Round (Coding & Systems)</option>
+                                <option value="HR & Behavioural Round">HR & Behavioural Round (Culture & Fit)</option>
+                                <option value="Aptitude & Logical Reasoning">Aptitude & Logical Reasoning</option>
+                                <option value="Comprehensive (Technical + HR + Aptitude)">Comprehensive (Mix of All)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Target Role</label>
+                            <select id="roles" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                                <option>Software Engineer</option>
+                                <option>Frontend Developer</option>
+                                <option>Backend Developer</option>
+                                <option>Data Scientist</option>
+                                <option>Machine Learning Engineer</option>
+                                <option>DevOps Engineer</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-2">Focus Topics (Choose what to be tested on)</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-900/60 p-3 rounded-lg border border-gray-700 text-sm">
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="DSA" checked class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>DSA</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="OOPs" checked class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>OOPs</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="DBMS & SQL" checked class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>DBMS / SQL</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="OS" checked class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>OS</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="CN" checked class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>CN (Networks)</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="Cloud" class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>Cloud / DevOps</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="System Design" class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>System Design</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-blue-300">
+                                <input type="checkbox" name="focus_topics" value="Behavioural" checked class="rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-0">
+                                <span>Behavioural / HR</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">Difficulty Level</label>
+                            <select id="level" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                                <option>Easy</option>
+                                <option selected>Medium</option>
+                                <option>Hard</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400">LLM Backend</label>
+                            <select id="llm_backend" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
+                                <option value="Local (Ollama)" selected>Local (Ollama)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded mt-6 transition duration-200 shadow-lg">
+                        Start Interview Session
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="hidden text-center space-y-6 mt-20">
+            <h2 class="text-3xl font-bold text-blue-400">Initializing Engine...</h2>
+            <div class="flex justify-center my-8">
+                <div class="orb-container">
+                    <div class="orb orb-thinking"></div>
+                </div>
+            </div>
+            <p id="loading-status" class="text-gray-400 text-lg">Parsing resume...</p>
+        </div>
+
+        <!-- Interview Screen -->
+        <div id="interview-screen" class="hidden flex flex-col gap-4 max-w-7xl mx-auto w-full">
+            <!-- Header Bar with Progress Tracker -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gray-800 px-6 py-3.5 rounded-xl border border-gray-700 shadow-md gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-3 h-3 rounded-full bg-green-500 animate-pulse"></div>
+                    <div class="text-xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">AskAI Session</div>
+                    <div id="status-badge" class="px-3 py-1 rounded-full bg-yellow-600 text-white text-xs font-semibold">Connecting...</div>
+                </div>
+
+                <!-- Progress Tracker -->
+                <div class="flex items-center gap-3 w-full sm:w-auto flex-1 max-w-md mx-auto sm:mx-6">
+                    <div class="flex-1">
+                        <div class="flex justify-between text-xs text-gray-400 mb-1">
+                            <span id="interview-stage-label" class="font-medium text-blue-300">Phase: Core Technical Round</span>
+                            <span id="interview-turn-label" class="font-mono">Turn 1 / 5</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-1.5 overflow-hidden">
+                            <div id="interview-progress-bar" class="bg-gradient-to-r from-blue-500 to-indigo-500 h-1.5 rounded-full transition-all duration-500" style="width: 20%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3 self-end sm:self-auto">
+                    <div id="vision-badge" class="hidden px-3 py-1 rounded-full bg-indigo-900/70 border border-indigo-700 text-indigo-200 text-xs font-medium transition-all duration-300">Anxiety: --% | Conf: --%</div>
+                    <button id="stop-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-5 rounded-lg text-sm transition duration-200 shadow-md flex items-center gap-2">
+                        <span>End Interview</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Main Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left 5 cols: Avatar, Mic Meter & Tabbed Transcripts with Text Fallback -->
+                <div class="lg:col-span-5 flex flex-col gap-4">
+                    <!-- Avatar Orb, Push-to-Talk & Live Mic Meter Card -->
+                    <div class="bg-gray-800 rounded-xl p-4 flex flex-col items-center justify-between border border-gray-700 h-52 shadow-md relative overflow-hidden">
+                        <div class="orb-container scale-75 mt-1">
+                            <div id="avatar-orb" class="orb orb-idle"></div>
+                        </div>
+                        
+                        <!-- Push-to-Talk / Tap to Speak Button -->
+                        <div class="w-full px-2 flex flex-col gap-1.5 items-center">
+                            <button id="btn-toggle-mic" type="button" class="w-full py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95">
+                                <span id="mic-label">Click to Start Speaking</span>
+                            </button>
+                            
+                            <div class="flex items-center justify-between w-full text-[10px] text-gray-400 px-1">
+                                <span>Click to talk, click again when done</span>
+                                <!-- Live Mic Audio Visualizer -->
+                                <div class="flex items-center gap-1">
+                                    <span class="uppercase tracking-wider font-semibold">Mic:</span>
+                                    <div class="flex items-end gap-1 h-3 bg-gray-900/60 px-1.5 py-0.5 rounded-full border border-gray-700">
+                                        <div class="w-1 bg-green-500 rounded-full h-1 transition-all duration-75 audio-bar" id="audio-bar-1"></div>
+                                        <div class="w-1 bg-green-500 rounded-full h-1 transition-all duration-75 audio-bar" id="audio-bar-2"></div>
+                                        <div class="w-1 bg-green-400 rounded-full h-1 transition-all duration-75 audio-bar" id="audio-bar-3"></div>
+                                        <div class="w-1 bg-yellow-400 rounded-full h-1 transition-all duration-75 audio-bar" id="audio-bar-4"></div>
+                                        <div class="w-1 bg-red-400 rounded-full h-1 transition-all duration-75 audio-bar" id="audio-bar-5"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Transcript Box with Dual Text Input Fallback -->
+                    <div class="bg-gray-800 rounded-xl p-4 flex flex-col border border-gray-700 h-[430px] shadow-md">
+                        <div class="flex border-b border-gray-700 mb-3 shrink-0">
+                            <button id="tab-interviewer" class="px-4 py-2 text-blue-400 border-b-2 border-blue-400 font-medium text-sm focus:outline-none transition-colors">Interviewer</button>
+                            <button id="tab-you" class="px-4 py-2 text-gray-500 hover:text-gray-300 font-medium text-sm focus:outline-none transition-colors">You</button>
+                        </div>
+                        
+                        <div id="transcript-interviewer" class="flex-1 bg-gray-900 rounded-lg p-4 overflow-y-auto font-mono text-sm space-y-3">
+                            <!-- Interviewer Transcript -->
+                        </div>
+                        
+                        <div id="transcript-you" class="hidden flex-1 bg-gray-900 rounded-lg p-4 overflow-y-auto font-mono text-sm space-y-3">
+                            <!-- Candidate Transcript -->
+                        </div>
+
+                        <!-- Text & Voice Input Bar -->
+                        <form id="text-answer-form" class="mt-3 flex items-center gap-2 pt-2 border-t border-gray-700/60">
+                            <input type="text" id="text-answer-input" placeholder="Type answer or click Speak..." class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none">
+                            <button id="btn-input-mic" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg transition duration-200 text-xs sm:text-sm font-semibold cursor-pointer shrink-0" title="Click to Speak / Click to Submit">
+                                <span id="input-mic-text">Speak</span>
+                            </button>
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm px-4 py-2 rounded-lg transition duration-200 shrink-0">
+                                Send
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Right 7 cols: Monaco Code Editor -->
+                <div class="lg:col-span-7 bg-gray-800 rounded-lg p-4 flex flex-col border border-gray-700 h-[610px] shadow-md">
+                    <div class="flex justify-between items-center mb-3 shrink-0">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>
+                            <h3 class="text-gray-200 font-semibold text-sm">Interactive Code Workspace</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-xs text-gray-400">Language:</label>
+                            <select id="editor-lang" class="bg-gray-700 text-gray-200 text-xs rounded px-3 py-1 border border-gray-600 focus:outline-none cursor-pointer">
+                                <option value="python" selected>Python</option>
+                                <option value="javascript">JavaScript</option>
+                                <option value="cpp">C++</option>
+                                <option value="java">Java</option>
+                                <option value="mysql">MySQL</option>
+                                <option value="sql">SQL</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="monaco-container" class="flex-1 w-full rounded border border-gray-700 overflow-hidden min-h-[500px]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Report Screen -->
+        <div id="report-screen" class="hidden space-y-6 max-w-4xl mx-auto">
+            <h2 class="text-3xl font-bold text-center text-green-400">Interview Report Card</h2>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 text-center">
+                <div class="text-6xl font-bold mb-2" id="report-score">--/100</div>
+                <div class="text-xl text-gray-400" id="report-verdict">Evaluating...</div>
+            </div>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                <h3 class="text-xl font-semibold mb-2">Summary</h3>
+                <p id="report-summary" class="text-gray-300"></p>
+            </div>
+            <button onclick="location.reload()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded">
+                Return Home
+            </button>
+        </div>
+
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js"></script>
+    <script>
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.41.0/min/vs' }});
+        window.MonacoEnvironment = { getWorkerUrl: () => proxy };
+        let proxy = URL.createObjectURL(new Blob([`
+            self.MonacoEnvironment = {
+                baseUrl: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.41.0/min/'
+            };
+            importScripts('https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.41.0/min/vs/base/worker/workerMain.js');
+        `], { type: 'text/javascript' }));
+    </script>
+    <script src="/static/app.js?v=12"></script>
+</body>
+</html>
+

@@ -1,0 +1,139 @@
+/* Voice Orb Styles */
+.orb-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    min-height: 200px;
+}
+
+.orb {
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #4ade80 0%, #16a34a 100%);
+    box-shadow: 
+        0 0 30px rgba(74, 222, 128, 0.4),
+        inset 0 0 30px rgba(255, 255, 255, 0.6);
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.orb::before, .orb::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    z-index: -1;
+    pointer-events: none;
+    transition: all 0.5s ease;
+}
+
+.orb-idle {
+    background: radial-gradient(circle at 30% 30%, #94a3b8 0%, #334155 100%);
+    box-shadow: 0 0 20px rgba(148, 163, 184, 0.2);
+    animation: float-idle 5s infinite ease-in-out;
+}
+
+.orb-listening {
+    background: radial-gradient(circle at 30% 30%, #3b82f6 0%, #1e3a8a 100%);
+    box-shadow: 0 0 40px rgba(59, 130, 246, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.4);
+    animation: float-listening 3s infinite ease-in-out;
+}
+.orb-listening::before {
+    width: 170px;
+    height: 170px;
+    background: radial-gradient(circle, rgba(59, 130, 246, 0.4) 0%, transparent 70%);
+    animation: pulse-ring 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.orb-listening::after {
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%);
+    animation: pulse-ring 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1) 0.5s;
+}
+
+.orb-thinking {
+    background: conic-gradient(from 0deg, #c084fc, #9333ea, #c084fc);
+    box-shadow: 0 0 40px rgba(168, 85, 247, 0.7);
+    animation: spin-thinking 2s infinite linear;
+}
+.orb-thinking::before {
+    content: '';
+    width: 120px;
+    height: 120px;
+    background: radial-gradient(circle at 30% 30%, #a855f7, #6b21a8);
+    position: absolute;
+    border-radius: 50%;
+}
+
+.orb-talking {
+    background: radial-gradient(circle at 40% 40%, #10b981 0%, #064e3b 100%);
+    box-shadow: 0 0 60px rgba(16, 185, 129, 1), inset 0 0 30px rgba(255, 255, 255, 0.6);
+    animation: waveform-pulse 0.4s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
+}
+.orb-talking::before {
+    width: 180px;
+    height: 180px;
+    border: 3px solid rgba(16, 185, 129, 0.5);
+    animation: expand-fade 0.8s infinite linear;
+}
+.orb-talking::after {
+    width: 220px;
+    height: 220px;
+    border: 2px solid rgba(16, 185, 129, 0.3);
+    animation: expand-fade 0.8s infinite linear 0.4s;
+}
+
+@keyframes float-idle {
+    0% { transform: translateY(0px) scale(0.98); opacity: 0.8; }
+    50% { transform: translateY(-10px) scale(1.02); opacity: 1; }
+    100% { transform: translateY(0px) scale(0.98); opacity: 0.8; }
+}
+
+@keyframes float-listening {
+    0% { transform: translateY(0px) scale(0.95); }
+    50% { transform: translateY(-5px) scale(1.05); }
+    100% { transform: translateY(0px) scale(0.95); }
+}
+
+@keyframes pulse-ring {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
+}
+
+@keyframes waveform-pulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 30px rgba(16, 185, 129, 0.6), inset 0 0 20px rgba(255, 255, 255, 0.4); filter: brightness(0.9); }
+    100% { transform: scale(1.15); box-shadow: 0 0 80px rgba(16, 185, 129, 1), inset 0 0 40px rgba(255, 255, 255, 0.8); filter: brightness(1.2); }
+}
+
+@keyframes spin-thinking {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes expand-fade {
+    0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; border-width: 4px; }
+    100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; border-width: 1px; }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #1f2937;
+}
+::-webkit-scrollbar-thumb {
+    background: #4b5563;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+}
+

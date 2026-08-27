@@ -1,0 +1,249 @@
+{
+  "dsa_easy": [
+    {
+      "title": "Loops & Frequency Map (List / Dict Manipulation)",
+      "problem_statement": "Given a list of integers, write a loop to count the frequency of each unique element and return a dictionary (or hash map) of element frequencies. Explain the difference between iterating through a list vs a tuple in terms of mutability and performance.",
+      "optimal_solution_hints": "Candidate should use a single for-loop to populate a dictionary/hash map in O(N) time and O(N) space. Must explain that lists are mutable (dynamic arrays with amortized O(1) append) whereas tuples are immutable (fixed-size, slightly faster memory allocation and hashable)."
+    },
+    {
+      "title": "Array Reversal & Palindrome Check (Loops & Slicing)",
+      "problem_statement": "Write an algorithm using a while loop to reverse an array or string in-place without using built-in reverse functions. Then check if a given word is a palindrome.",
+      "optimal_solution_hints": "Use two pointers (left at 0, right at len-1) with a while loop, swapping elements until pointers meet (O(N) time, O(1) space). For palindrome check, compare characters from both ends."
+    },
+    {
+      "title": "List vs Tuple vs Dictionary Lookup Syntax & Complexity",
+      "problem_statement": "Explain the time complexity of searching for an element in a list vs a set/dictionary in Python/C++. Write a small loop to find the duplicate number in a list of integers from 1 to N.",
+      "optimal_solution_hints": "List lookup is O(N) linear scan; Dictionary/Set lookup is O(1) average time via hashing. To find duplicate: use a set or frequency dictionary in O(N) time, or use arithmetic sum formula n*(n+1)/2."
+    },
+    {
+      "title": "Find Minimum and Maximum in an Array with Single Loop",
+      "problem_statement": "Write a function that finds both the minimum and maximum element in an array using a single for-loop with the minimum number of comparisons.",
+      "optimal_solution_hints": "Iterate through the array in pairs or with a single loop maintaining min_val and max_val. Total comparisons can be reduced to 3*(N/2) comparisons in O(N) time and O(1) space."
+    },
+    {
+      "title": "String Anagram Check with Character Counts",
+      "problem_statement": "Given two strings s and t, write a function to determine if t is an anagram of s. Explain how you would do this using an array or dictionary.",
+      "optimal_solution_hints": "Count character occurrences using a fixed array of size 26 or a hash map in O(N) time and O(1) auxiliary space (since alphabet size is constant). Compare counts."
+    },
+    {
+      "title": "Move Zeros to End of Array In-Place",
+      "problem_statement": "Given an array of integers, move all 0's to the end of it while maintaining the relative order of the non-zero elements. You must do this in-place without making a copy of the array.",
+      "optimal_solution_hints": "Maintain a write_index initialized to 0. Iterate through the array; whenever a non-zero element is encountered, write it to array[write_index] and increment write_index. Fill remaining positions with zeros in O(N) time and O(1) space."
+    }
+  ],
+  "dsa_medium": [
+    {
+      "title": "Two Sum & Two Pointers (O(N) Optimization)",
+      "problem_statement": "Given an array of integers and a target sum, find two numbers that sum to the target. First solve it using a Hash Map for unsorted arrays, then explain the Two Pointer approach for sorted arrays.",
+      "optimal_solution_hints": "Unsorted array: Use a Hash Map storing complement (target - num) in O(N) time and O(N) space. Sorted array: Use Two Pointers (left and right) moving inward in O(N) time and O(1) space."
+    },
+    {
+      "title": "Reverse Singly Linked List & Find Middle Node",
+      "problem_statement": "Explain how to reverse a Singly Linked List in-place. Then explain how to find the middle node of a linked list in a single pass.",
+      "optimal_solution_hints": "In-place reversal: Use 3 pointers (prev, current, next) in O(N) time and O(1) space. Middle of linked list: Fast and Slow pointer (Tortoise and Hare) where fast moves 2 steps and slow moves 1 step."
+    },
+    {
+      "title": "Detect Cycle in Linked List (Floyd's Cycle Algorithm)",
+      "problem_statement": "Given the head of a linked list, determine if it has a cycle. If a cycle exists, return the node where the cycle begins.",
+      "optimal_solution_hints": "Floyd's Tortoise and Hare algorithm: slow moves 1 step, fast moves 2 steps. When they collide, reset one pointer to head and advance both 1 step at a time; their meeting point is the cycle start (O(N) time, O(1) auxiliary space)."
+    },
+    {
+      "title": "Sliding Window - Maximum Sum Subarray of Size K",
+      "problem_statement": "Given an array of positive integers and an integer k, find the maximum sum of any contiguous subarray of size k.",
+      "optimal_solution_hints": "Compute initial sum of first k elements. Then slide window across the array by adding arr[i] and subtracting arr[i-k] in O(N) time and O(1) space. Do NOT recompute sum from scratch with O(N*K) nested loops."
+    },
+    {
+      "title": "Merge Two Sorted Linked Lists",
+      "problem_statement": "Merge two sorted linked lists into one single sorted list without creating new nodes.",
+      "optimal_solution_hints": "Use a dummy head node and a tail pointer. Compare current nodes of list1 and list2, link tail to smaller node, and advance pointer. Time complexity O(N + M), space complexity O(1)."
+    },
+    {
+      "title": "Longest Substring Without Repeating Characters",
+      "problem_statement": "Given a string s, find the length of the longest substring without repeating characters using an optimal sliding window approach.",
+      "optimal_solution_hints": "Use a sliding window with two pointers (left, right) and a hash map storing the last seen index of each character. When a duplicate character is seen within current window, advance left pointer to last_seen_index + 1. Time O(N), Space O(min(N, alphabet_size))."
+    },
+    {
+      "title": "Search in Rotated Sorted Array",
+      "problem_statement": "Given a sorted array of distinct integers that has been rotated at some unknown pivot, write an algorithm to search for a target value in O(log N) time.",
+      "optimal_solution_hints": "Modified Binary Search: In any rotated sorted array, at least one half (left..mid or mid..right) is guaranteed to be strictly sorted. Check if target lies within the sorted half; if so, narrow search to that half, otherwise search the other half in O(log N) time and O(1) space."
+    }
+  ],
+  "dsa_hard": [
+    {
+      "title": "Binary Tree Lowest Common Ancestor (LCA) & Path Sum",
+      "problem_statement": "Given a binary tree and two nodes p and q, find their Lowest Common Ancestor (LCA). What is the time and space complexity for a balanced vs skewed binary tree?",
+      "optimal_solution_hints": "Recursive DFS: If root is null, p, or q, return root. Recursively search left and right subtrees. If both return non-null, root is LCA. If one returns non-null, pass it up. Time O(N), Space O(H) where H is tree height (O(log N) balanced, O(N) skewed)."
+    },
+    {
+      "title": "Dynamic Programming - 0/1 Knapsack & Coin Change",
+      "problem_statement": "Given an array of coin denominations and a total amount of money, write an algorithm to compute the fewest number of coins needed to make up that amount. State the state transition recurrence relation.",
+      "optimal_solution_hints": "DP state: dp[i] = min number of coins to make amount i. Base case dp[0] = 0, initialize other values to infinity. Recurrence: for each coin c, dp[i] = min(dp[i], dp[i - c] + 1). Time O(amount * len(coins)), Space O(amount)."
+    },
+    {
+      "title": "Stack - Next Greater Element & Valid Parentheses",
+      "problem_statement": "Given an array, find the Next Greater Element for every element using a Monotonic Stack. How does a stack solve the Valid Parentheses string matching problem in O(N)?",
+      "optimal_solution_hints": "Monotonic Decreasing Stack: Iterate through array, while stack is not empty and arr[i] > arr[stack.top()], pop index and record arr[i] as next greater. Each element pushed and popped at most once (O(N) time, O(N) space). For parentheses, push openers and pop matching closers."
+    },
+    {
+      "title": "Graph - Cycle Detection, BFS/DFS & Topological Sort",
+      "problem_statement": "How do you detect a cycle in a Directed Graph vs an Undirected Graph? Explain Kahn's Algorithm (in-degree BFS) for Topological Sorting in Directed Acyclic Graphs (DAGs).",
+      "optimal_solution_hints": "Directed graph: Use 3-color DFS (unvisited, visiting/in-recursion-stack, visited) or Kahn's in-degree BFS. Undirected graph: BFS/DFS checking if adjacent node is visited and not parent. Kahn's Algorithm: calculate in-degrees, push in-degree 0 nodes to queue, decrement neighbors' in-degrees upon dequeue (O(V + E) time)."
+    },
+    {
+      "title": "Shortest Path in Weighted Graph (Dijkstra's Algorithm)",
+      "problem_statement": "Explain Dijkstra's algorithm to find the single-source shortest path in a graph with non-negative edge weights. Why does it fail on negative edge weights, and what is its Big-O with a Min-Heap / Priority Queue?",
+      "optimal_solution_hints": "Greedy approach using Min-Heap: extract min distance node, relax all outgoing edges. Time complexity O((V + E) log V) with binary heap. Fails on negative weights because greedy assumption of optimal sub-paths is violated (Bellman-Ford is needed for negative weights)."
+    },
+    {
+      "title": "Longest Increasing Subsequence (LIS - O(N log N))",
+      "problem_statement": "Given an integer array nums, return the length of the longest strictly increasing subsequence. Explain the O(N^2) dynamic programming solution and how to optimize it to O(N log N) using binary search (patience sorting).",
+      "optimal_solution_hints": "O(N^2) DP: dp[i] = max(dp[j] + 1) for all j < i where nums[j] < nums[i]. O(N log N): Maintain a tails array of smallest tail values for increasing subsequences of various lengths. For each num in nums, binary search (bisect_left) in tails and replace or append. Length of tails is the LIS length."
+    }
+  ],
+  "oops": [
+    {
+      "title": "4 Pillars of OOP & Polymorphism",
+      "problem_statement": "Explain the 4 core pillars of Object-Oriented Programming (Encapsulation, Abstraction, Inheritance, Polymorphism). What is the difference between Compile-time and Runtime Polymorphism with code examples?",
+      "optimal_solution_hints": "Candidate must clearly define Encapsulation (data hiding), Abstraction (hiding implementation), Inheritance (code reuse), and Polymorphism (many forms). Compile-time = Method Overloading (early binding). Runtime = Method Overriding using virtual methods / dynamic dispatch (late binding)."
+    },
+    {
+      "title": "Abstract Class vs Interface & Diamond Problem",
+      "problem_statement": "What is the technical difference between an Abstract Class and an Interface? How does multiple inheritance lead to the Diamond Problem, and how do languages like Java or C++ resolve it?",
+      "optimal_solution_hints": "Abstract classes can have state (instance variables) and concrete methods; Interfaces traditionally define only contracts. Diamond problem: multiple base classes implementing the same method causing ambiguity. Resolved in C++ via Virtual Inheritance (`virtual base`), and in Java by disallowing multiple class inheritance while allowing multiple interface implementations."
+    },
+    {
+      "title": "SOLID Principles in Software Design",
+      "problem_statement": "Walk through the SOLID principles of software design. Pick one (like the Liskov Substitution Principle or Dependency Inversion Principle) and explain how violating it breaks clean architecture.",
+      "optimal_solution_hints": "Single Responsibility, Open/Closed, Liskov Substitution, Interface Segregation, Dependency Inversion. For LSP: subtypes must be substitutable for their base types without altering program correctness (e.g., Square extending Rectangle breaking area calculation)."
+    },
+    {
+      "title": "Deep Copy vs Shallow Copy & Copy Constructors",
+      "problem_statement": "What is the difference between a Shallow Copy and a Deep Copy when copying complex objects containing pointers or nested dynamic arrays? What bugs occur if a custom copy constructor is omitted in C++?",
+      "optimal_solution_hints": "Shallow copy copies references/pointers directly, causing multiple objects to point to the exact same memory address (leads to Double Free errors and data corruption upon destruction). Deep copy allocates new memory and recursively copies all nested data independently."
+    },
+    {
+      "title": "Design Patterns - Singleton vs Factory vs Strategy",
+      "problem_statement": "Explain the Singleton, Factory Method, and Strategy design patterns. How do you implement a thread-safe Singleton in multi-threaded environments?",
+      "optimal_solution_hints": "Singleton ensures exactly one instance with global access (implemented with private constructor and double-checked locking / static initialization). Factory encapsulates object creation logic. Strategy encapsulates interchangeable algorithms behind a common interface."
+    }
+  ],
+  "dbms_sql": [
+    {
+      "title": "ACID Properties & Database Transactions",
+      "problem_statement": "Explain the ACID properties in relational databases. What happens during a 'Dirty Read' vs a 'Phantom Read', and what isolation levels prevent them?",
+      "optimal_solution_hints": "Atomicity (all or nothing), Consistency (valid state), Isolation (concurrent independence), Durability (persisted to disk). Dirty Read = reading uncommitted data (prevented by Read Committed). Phantom Read = new rows appearing during range queries in a transaction (prevented by Serializable isolation)."
+    },
+    {
+      "title": "Database Indexing & B+ Trees",
+      "problem_statement": "Explain how B+ Tree indexes accelerate SQL SELECT queries. Why are Primary Keys clustered, and why would putting an index on every column degrade database performance?",
+      "optimal_solution_hints": "B+ Trees store data at leaf nodes linked for range scans and internal nodes for O(log N) search. Clustered index defines the physical order on disk. Having too many indexes degrades write/INSERT/UPDATE performance because every write requires updating multiple index trees on disk."
+    },
+    {
+      "title": "SQL Joins & Optimization",
+      "problem_statement": "Explain the operational differences between INNER JOIN, LEFT OUTER JOIN, and FULL JOIN. Write an optimal SQL query to find the second highest salary from an Employee table without using LIMIT.",
+      "optimal_solution_hints": "INNER = matching keys only. LEFT = all left records + matching right. Query: `SELECT MAX(salary) FROM Employee WHERE salary < (SELECT MAX(salary) FROM Employee);` or using dense_rank window function."
+    },
+    {
+      "title": "Database Normalization (1NF to BCNF)",
+      "problem_statement": "Explain the database normalization forms: 1NF, 2NF, 3NF, and BCNF. What are insertion, update, and deletion anomalies, and when would you intentionally denormalize a database?",
+      "optimal_solution_hints": "1NF: Atomic values, no repeating groups. 2NF: 1NF + no partial dependency on composite primary key. 3NF: 2NF + no transitive dependencies. BCNF: For every functional dependency X -> Y, X must be a super key. Denormalization is used in read-heavy analytics/warehouses to eliminate expensive joins."
+    },
+    {
+      "title": "SQL Aggregate Functions, GROUP BY & HAVING",
+      "problem_statement": "What is the difference between WHERE and HAVING clauses in SQL? Write a query to find all departments that have more than 5 employees and an average salary exceeding 70,000.",
+      "optimal_solution_hints": "WHERE filters rows before aggregation; HAVING filters groups after GROUP BY aggregation. Query: `SELECT department, COUNT(*), AVG(salary) FROM employees GROUP BY department HAVING COUNT(*) > 5 AND AVG(salary) > 70000;`"
+    }
+  ],
+  "os": [
+    {
+      "title": "Process vs Thread & Memory Layout",
+      "problem_statement": "What is the technical difference between a Process and a Thread in modern operating systems? Describe the Virtual Memory layout of a process (Code, Data, Heap, Stack).",
+      "optimal_solution_hints": "Processes have independent virtual address spaces and file descriptors; Threads share the same address space and heap but have their own stack and program counter. Memory layout: Text (instructions), Data/BSS (globals/static), Heap (dynamic runtime allocation, grows upward), Stack (local variables and call frames, grows downward)."
+    },
+    {
+      "title": "Deadlocks & Coffman Conditions",
+      "problem_statement": "What is a Deadlock in concurrent operating systems? List the 4 Coffman Conditions required for a deadlock to occur, and describe how the Banker's Algorithm prevents it.",
+      "optimal_solution_hints": "4 Coffman Conditions: 1. Mutual Exclusion, 2. Hold and Wait, 3. No Preemption, 4. Circular Wait. Banker's Algorithm simulates resource allocation to verify if the system stays in a 'Safe State' before granting requests."
+    },
+    {
+      "title": "Virtual Memory, Paging & Page Faults",
+      "problem_statement": "How does Virtual Memory work using Page Tables and TLB (Translation Lookaside Buffer)? What steps occur in the CPU when a Page Fault exception is triggered?",
+      "optimal_solution_hints": "CPU uses MMU with TLB cache for fast virtual-to-physical address translation. On page fault: MMU raises interrupt -> OS traps to kernel -> locates page in swap/disk -> loads page into physical RAM frame -> updates Page Table -> restores instruction execution."
+    },
+    {
+      "title": "Mutex vs Semaphore vs Spinlock (Concurrency & Sync)",
+      "problem_statement": "Explain the operational differences between a Mutex, a Binary Semaphore, a Counting Semaphore, and a Spinlock. What is Priority Inversion and how is Priority Inheritance used to fix it?",
+      "optimal_solution_hints": "Mutex has ownership (only thread that locked can unlock). Semaphore is a signaling mechanism without ownership. Spinlock busy-waits in a CPU loop (efficient for ultra-short critical sections on multi-core CPUs). Priority Inversion occurs when a low-priority thread holds a lock needed by a high-priority thread while a medium-priority thread runs; resolved by temporarily elevating the low-priority thread's priority."
+    }
+  ],
+  "cn": [
+    {
+      "title": "TCP vs UDP & 3-Way Handshake",
+      "problem_statement": "Explain the step-by-step process of the TCP 3-Way Handshake (SYN, SYN-ACK, ACK) and 4-Way Connection Teardown. Why does DNS use UDP while HTTP uses TCP?",
+      "optimal_solution_hints": "Handshake: Client sends SYN(seq=x) -> Server replies SYN(seq=y)+ACK(x+1) -> Client sends ACK(y+1). Teardown: FIN -> ACK -> FIN -> ACK. DNS uses UDP for fast, stateless, single-packet queries with minimal overhead; HTTP requires TCP for guaranteed, ordered, loss-free data transmission."
+    },
+    {
+      "title": "What Happens When You Type google.com into Browser",
+      "problem_statement": "Describe the complete networking flow when a user types 'https://www.google.com' into a browser and presses Enter until the HTML is rendered.",
+      "optimal_solution_hints": "1. DNS lookup (Local cache -> Recursive resolver -> Root/TLD/Authoritative). 2. TCP 3-Way Handshake. 3. TLS 1.3 Handshake (certificate verification, Diffie-Hellman key exchange). 4. HTTP GET request sent over encrypted socket. 5. Server responds with 200 OK + HTML payload. 6. Browser parses DOM/CSSOM and renders."
+    },
+    {
+      "title": "HTTP/1.1 vs HTTP/2 vs HTTP/3 (QUIC)",
+      "problem_statement": "What are the major architectural differences between HTTP/1.1 (pipelining / head-of-line blocking), HTTP/2 (binary framing & multiplexing over TCP), and HTTP/3 (QUIC protocol over UDP)?",
+      "optimal_solution_hints": "HTTP/1.1 suffered from Head-of-Line (HoL) blocking at application level. HTTP/2 introduced binary framing streams multiplexed over a single TCP connection, but still suffered from TCP-level packet loss HoL blocking. HTTP/3 replaced TCP with QUIC over UDP, providing independent stream multiplexing and zero-RTT connection resumption."
+    }
+  ],
+  "cloud": [
+    {
+      "title": "Containers vs Virtual Machines & Docker Architecture",
+      "problem_statement": "What is the architectural difference between Docker Containers (Linux namespaces & cgroups) and Virtual Machines (Hypervisors)? How do CI/CD pipelines automate deployment?",
+      "optimal_solution_hints": "VMs virtualize hardware via Type-1/Type-2 Hypervisors running a full guest OS (heavy, slow boot). Containers share the host OS kernel and isolate processes using Linux namespaces (PID, NET, MNT) and cgroups for resource throttling (lightweight, instant boot)."
+    },
+    {
+      "title": "Microservices Architecture vs Monoliths & API Gateways",
+      "problem_statement": "What are the trade-offs of migrating from a Monolithic architecture to Microservices? What role does an API Gateway and Service Mesh play in microservices?",
+      "optimal_solution_hints": "Monoliths: easy to develop and debug, but difficult to scale independently. Microservices: independent scaling, fault isolation, and autonomous deployments, but introduce network latency, distributed data consistency challenges (SAGA pattern), and complex observability. API Gateways handle routing, rate limiting, and auth."
+    }
+  ],
+  "system_design": [
+    {
+      "title": "Design a Scalable URL Shortener (TinyURL)",
+      "problem_statement": "Design a scalable URL shortener like TinyURL handling 100M URLs generated per day. Discuss hash generation (Base62 vs MD5/SHA256 with counter), database schema (NoSQL vs SQL), caching (Redis), and read/write scaling.",
+      "optimal_solution_hints": "Scale: ~1200 writes/sec, 12,000 reads/sec (10:1 read-heavy). Base62 encoding on a distributed ID generator (Snowflake/Auto-increment token). Key-Value NoSQL store (DynamoDB/Cassandra) or PostgreSQL with Redis cache for top 20% URLs (80/20 Pareto rule)."
+    },
+    {
+      "title": "Design a Distributed Rate Limiter",
+      "problem_statement": "Design an API rate limiter for a distributed system handling 50,000 requests per second. Compare Token Bucket, Leaky Bucket, and Sliding Window Log algorithms.",
+      "optimal_solution_hints": "Algorithms: Token Bucket (allows bursts, memory efficient), Sliding Window Counter (accurate, low memory). Implementation: Centralized Redis cache with Lua scripts for atomic increments to avoid race conditions across multiple API gateway worker instances."
+    }
+  ],
+  "behavioural": [
+    {
+      "title": "STAR Method - Conflict & Challenging Technical Decision",
+      "problem_statement": "Tell me about a time you had a technical disagreement with a teammate or lead. How did you resolve the conflict, evaluate the trade-offs, and what was the outcome (STAR method)?",
+      "optimal_solution_hints": "Candidate must structure answer using STAR: Situation (context/problem), Task (their responsibility), Action (how they used data, benchmarks, or respectful communication to resolve disagreement), Result (quantifiable impact, learnings)."
+    },
+    {
+      "title": "STAR Method - Delivering Under Strict Deadlines & Failure",
+      "problem_statement": "Describe a project where you faced unexpected bugs or missed a milestone. What actions did you take to mitigate the risk and what lessons did you carry into future projects?",
+      "optimal_solution_hints": "Look for extreme ownership, transparent communication with stakeholders, post-mortem root cause analysis (RCA), and preventative guardrails added."
+    },
+    {
+      "title": "STAR Method - Mentorship & Navigating Ambiguous Requirements",
+      "problem_statement": "Give an example of a project where requirements were vague or constantly changing. How did you define milestones, clarify ambiguity with stakeholders, and guide your team?",
+      "optimal_solution_hints": "Demonstrates proactive scoping, creating RFC/architecture design documents, setting up phased MVP deliverables, and continuous stakeholder alignment."
+    }
+  ],
+  "aptitude": [
+    {
+      "title": "25 Horses Puzzle & Minimum Races",
+      "problem_statement": "You have 25 horses and can race 5 at a time. What is the minimum number of races needed to find the top 3 fastest horses without using a stopwatch?",
+      "optimal_solution_hints": "Answer: 7 races. 5 initial group races (5 races) -> Race the 5 winners (6th race) -> Race the 5 potential top candidates from the top 3 groups (7th race)."
+    },
+    {
+      "title": "Probability - Expected Flips to Get Consecutive Heads",
+      "problem_statement": "What is the expected number of fair coin flips needed to get two consecutive Heads (HH)? Explain how you set up the recurrence equation.",
+      "optimal_solution_hints": "Let E be expected flips from start. Recurrence: E = 0.5*(1 + E) [if first flip is T] + 0.25*(2) [if HH] + 0.25*(2 + E) [if HT]. Solving: E = 0.5 + 0.5E + 0.5 + 0.5 + 0.25E => 0.25E = 1.5 => E = 6 flips."
+    }
+  ]
+}
