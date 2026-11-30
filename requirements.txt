@@ -2,21 +2,27 @@
 numpy==1.26.4
 protobuf==4.25.3
 
-# Vision & Computer Graphics (Pinned to ensure complete .solutions binary wheels on Win 3.11/3.12)
-opencv-python>=4.8.0.76
+# Database & Authentication
+sqlalchemy>=2.0.0
+bcrypt>=4.0.0
+PyJWT>=2.8.0
+
+# Document & PDF Parsing
+pypdf>=4.0.0
+scikit-learn>=1.3.2
+
+# Vision & Computer Graphics (Headless for Cloud Linux compatibility)
+opencv-python-headless>=4.8.0.76
 mediapipe==0.10.14
 
 # Speech-to-Text & Text-to-Speech Engines
 faster-whisper>=1.0.3
 edge-tts>=6.1.10
+soundfile>=0.12.1
 
-# Zero-VRAM RAG Indexing & Document Parsing
-scikit-learn>=1.3.2
-docling>=2.0.0
-
-# Network & Real-time UI Dashboard
-requests>=2.31.0
+# Neural Inference & Network
 torch>=2.0.0
+requests>=2.31.0
 Pillow>=10.0.0
 
 # WebSockets & Web Server
@@ -25,4 +31,3 @@ uvicorn>=0.30.1
 websockets>=12.0
 python-multipart>=0.0.9
 python-dotenv>=1.0.0
-soundfile>=0.12.1
