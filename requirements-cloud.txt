@@ -1,0 +1,26 @@
+# Lightweight Cloud Requirements (~150 MB RAM total — fits Render 512 MB Free Tier)
+numpy==1.26.4
+
+# Database & Authentication
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.9
+bcrypt>=4.0.0
+PyJWT>=2.8.0
+
+# Document & RAG Parsing
+pypdf>=4.0.0
+scikit-learn>=1.3.2
+
+# Audio & Text-to-Speech
+edge-tts>=7.4.2
+soundfile>=0.12.1
+
+# HTTP & Cloud API Inference (Groq LLM + Groq Whisper STT)
+requests>=2.31.0
+
+# WebSockets & Web Server
+fastapi>=0.111.0
+uvicorn>=0.30.1
+websockets>=12.0
+python-multipart>=0.0.9
+python-dotenv>=1.0.0

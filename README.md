@@ -1,3 +1,13 @@
+---
+title: AskAI Interview System
+emoji: 🎙️
+colorFrom: indigo
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # AskAI
 
 ### Autonomous Multimodal AI Technical & Behavioural Interview System

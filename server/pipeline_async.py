@@ -1,19 +1,32 @@
 import asyncio
 import json
-import torch
+import os
 import numpy as np
 from fastapi import WebSocket, WebSocketDisconnect
 from concurrent.futures import ThreadPoolExecutor
 import re
 
+try:
+    import torch
+except ImportError:
+    torch = None
+
+try:
+    from audio_processor.model_loader import load_models
+except ImportError:
+    load_models = None
+
+try:
+    from vision_processor.camera import VideoCaptureThread
+except ImportError:
+    VideoCaptureThread = None
+
 # Import existing logic
-from audio_processor.model_loader import load_models
 from audio_processor.vad import SpeechSegmenter
 from audio_processor.interview_state_machine import InterviewStateMachine, InterviewState
 from llm_interviewer.interviewer import QwenInterviewer
 from llm_interviewer.answer_evaluator import AnswerEvaluator
 from server.stt_engine import STTEngine
-from vision_processor.camera import VideoCaptureThread
 import edge_tts
 
 
@@ -26,7 +39,9 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
     interview_type = config.get("interview_type", "Technical Round")
     topics = config.get("topics", [])
     llm_backend = config.get("llm_backend", "Local (Ollama)")
-    api_key = config.get("llm_api_key", "")
+    api_key = config.get("llm_api_key") or os.environ.get("GROQ_API_KEY", "")
+    if llm_backend == "Local (Ollama)" and os.environ.get("ASKAI_CLOUD_MODE", "").lower() in ("1", "true", "yes") and api_key:
+        llm_backend = "Cloud API (Groq)"
     use_groq_stt = "Groq" in llm_backend
 
     # Initialize components
@@ -35,8 +50,11 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
     evaluator = AnswerEvaluator(llm_backend=llm_backend, api_key=api_key)
     stt_engine = STTEngine(use_groq=use_groq_stt, api_key=api_key)
 
-    # Load only Silero VAD (Whisper is handled by STTEngine)
-    _, silero_vad = load_models()
+    # Load Silero VAD unless running in lightweight cloud mode without PyTorch
+    lightweight_cloud = os.environ.get("ASKAI_LIGHTWEIGHT_CLOUD", "").lower() in ("1", "true", "yes")
+    silero_vad = None
+    if not lightweight_cloud and torch is not None and load_models is not None:
+        _, silero_vad = load_models()
 
     # Event queues
     command_queue = asyncio.Queue()
@@ -60,8 +78,14 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
         if len(vision_data["anxieties"]) % 10 == 0:  # ~ 3 times per sec (30fps/10)
             main_loop.call_soon_threadsafe(command_queue.put_nowait, ("vision_update", anx, conf))
 
-    vision_thread = VideoCaptureThread(src=0, on_scores=on_vision_scores)
-    vision_thread.start()
+    vision_thread = None
+    if not lightweight_cloud and VideoCaptureThread is not None:
+        vision_thread = VideoCaptureThread(src=0, on_scores=on_vision_scores)
+        # Start webcam probe off the event loop so startup never blocks
+        main_loop.run_in_executor(None, vision_thread.start)
+
+    sm.code_lang = "python"
+    manual_ptt_active = False
 
     # --- Helper functions ---
     async def notify_state(state: str, payload: dict = None):
@@ -80,6 +104,57 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
         except Exception:
             pass
 
+    async def finalize_and_send_report(early: bool = False):
+        await notify_state("evaluating")
+        try:
+            sm.save_to_history()
+            avg_anx = sum(vision_data["anxieties"]) / len(vision_data["anxieties"]) if vision_data["anxieties"] else (0.0 if early else 50.0)
+            avg_conf = sum(vision_data["confidences"]) / len(vision_data["confidences"]) if vision_data["confidences"] else (0.0 if early else 50.0)
+
+            loop = asyncio.get_running_loop()
+            report = await loop.run_in_executor(
+                None,
+                lambda: evaluator.evaluate_final_interview(
+                    qa_history=sm.qa_history,
+                    resume_parsed=resume_parsed,
+                    preferred_companies=companies,
+                    target_level=level,
+                    avg_anxiety=avg_anx,
+                    avg_confidence=avg_conf
+                )
+            )
+            await websocket.send_json({"type": "report", "report": report})
+
+            token = config.get("token", "")
+            if token:
+                try:
+                    import jwt
+                    from server.database import SessionLocal, InterviewSession
+                    from server.main import SECRET_KEY
+                    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+                    user_id = payload.get("user_id")
+                    if user_id:
+                        db = SessionLocal()
+                        session_record = InterviewSession(
+                            user_id=user_id,
+                            target_company=companies[0] if companies else "",
+                            target_role=roles[0] if roles else "",
+                            difficulty_level=level,
+                            overall_score=report.get("overall_score", 0),
+                            verdict=report.get("verdict", ""),
+                            report_json=json.dumps(report),
+                            qa_history=json.dumps(sm.qa_history)
+                        )
+                        db.add(session_record)
+                        db.commit()
+                        db.close()
+                except Exception as e:
+                    print(f"Error saving to DB: {e}")
+
+            await asyncio.sleep(1.0)
+        except Exception as e:
+            print(f"Error generating report: {e}")
+
     # --- Start interview ---
     command_queue.put_nowait("startup")
 
@@ -87,6 +162,7 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
     # Task 1: Listen to WebSocket for Audio Blobs
     # ---------------------------------------------------------
     async def ws_listener():
+        nonlocal manual_ptt_active
         try:
             while True:
                 data = await websocket.receive()
@@ -94,7 +170,6 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                     audio_bytes = data["bytes"]
                     audio_np = np.frombuffer(audio_bytes, dtype=np.float32)
 
-                    # Process audio in QUESTION_ASKED, LISTENING, or AI_SPEAKING states
                     if sm.current_state in (InterviewState.QUESTION_ASKED, InterviewState.LISTENING, InterviewState.AI_SPEAKING):
                         chunk_size = 512
                         for i in range(0, len(audio_np), chunk_size):
@@ -102,9 +177,23 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                             if len(chunk) < chunk_size:
                                 chunk = np.pad(chunk, (0, chunk_size - len(chunk)), 'constant')
 
-                            tensor = torch.from_numpy(chunk.copy()).float()
-                            with torch.no_grad():
-                                prob = silero_vad(tensor, 16000).item()
+                            # In Push-to-Talk mode, preserve every spoken frame cleanly until Done is clicked
+                            if manual_ptt_active:
+                                if sm.current_state == InterviewState.QUESTION_ASKED:
+                                    sm.start_answer()
+                                    sm.transition(InterviewState.LISTENING)
+                                    await notify_state("listening")
+                                if sm.current_state in (InterviewState.QUESTION_ASKED, InterviewState.LISTENING):
+                                    segmenter.speech_buffer.append(chunk)
+                                continue
+
+                            if silero_vad is not None and torch is not None:
+                                tensor = torch.from_numpy(chunk.copy()).float()
+                                with torch.no_grad():
+                                    prob = silero_vad(tensor, 16000).item()
+                            else:
+                                # Lightweight pure-NumPy RMS energy VAD for 512MB cloud tiers
+                                prob = float(min(0.99, np.sqrt(np.mean(chunk ** 2)) * 12.0))
 
                             is_speech = prob > segmenter.vad_threshold
 
@@ -114,14 +203,11 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                                     sm.transition(InterviewState.LISTENING)
                                     await notify_state("listening")
                                 elif sm.current_state == InterviewState.AI_SPEAKING:
-                                    # Require sustained speech (e.g., 15 frames = ~0.5s) to interrupt
-                                    # We attach this counter to the segmenter for convenience
                                     if not hasattr(segmenter, "interrupt_frames"):
                                         segmenter.interrupt_frames = 0
                                     segmenter.interrupt_frames += 1
-                                    
+
                                     if segmenter.interrupt_frames > 15:
-                                        # Candidate is truly interrupting the AI
                                         tts_cancel_event.set()
                                         await command_queue.put("interrupt")
                                         segmenter.interrupt_frames = 0
@@ -130,22 +216,45 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                                     if hasattr(segmenter, "interrupt_frames"):
                                         segmenter.interrupt_frames = 0
 
-                            # Only feed VAD segmenter when listening
                             if sm.current_state in (InterviewState.QUESTION_ASKED, InterviewState.LISTENING):
                                 segmenter.process_frame(chunk, prob)
 
                 elif "text" in data:
                     msg = json.loads(data["text"])
-                    if msg.get("type") == "stop":
+                    mtype = msg.get("type")
+                    if mtype == "stop":
                         await command_queue.put("stop")
-                    elif msg.get("type") == "playback_complete":
+                    elif mtype == "playback_complete":
                         await command_queue.put("playback_complete")
-                    elif msg.get("type") == "code_update":
+                    elif mtype == "code_update":
                         sm.current_code = msg.get("code", "")
-                    elif msg.get("type") == "done_speaking":
+                        if msg.get("language"):
+                            sm.code_lang = msg.get("language")
+                    elif mtype == "start_speaking":
+                        manual_ptt_active = True
+                        segmenter.speech_buffer.clear()
+                        if sm.current_state == InterviewState.AI_SPEAKING:
+                            tts_cancel_event.set()
+                            await command_queue.put("interrupt")
+                        elif sm.current_state == InterviewState.QUESTION_ASKED:
+                            sm.start_answer()
+                            sm.transition(InterviewState.LISTENING)
+                            await notify_state("listening")
+                    elif mtype == "done_speaking":
+                        manual_ptt_active = False
                         if segmenter.speech_buffer:
                             await command_queue.put("speech_complete")
-                    elif msg.get("type") == "text_answer":
+                        else:
+                            await notify_state("question_asked")
+                    elif mtype == "request_hint":
+                        if sm.current_state == InterviewState.AI_SPEAKING:
+                            tts_cancel_event.set()
+                        await command_queue.put(("text_answer", "__REQUEST_HINT__"))
+                    elif mtype == "skip_question":
+                        if sm.current_state == InterviewState.AI_SPEAKING:
+                            tts_cancel_event.set()
+                        await command_queue.put(("text_answer", "__SKIP_QUESTION__"))
+                    elif mtype == "text_answer":
                         text_val = msg.get("text", "").strip()
                         if text_val:
                             if sm.current_state == InterviewState.AI_SPEAKING:
@@ -167,7 +276,7 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                 from llm_interviewer.attack_planner import generate_attack_plan
                 target_company = companies[0] if companies else "General"
                 target_role = roles[0] if roles else "Software Engineer"
-                
+
                 attack_plan = await generate_attack_plan(
                     resume_text=resume_parsed.get("raw_resume", ""),
                     target_company=target_company,
@@ -193,69 +302,16 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                 tts_state = {"spoken_text": ""}
                 await stream_tts_to_websocket(first_response, websocket, notify_transcript, notify_state, tts_cancel_event, tts_state)
 
-                sm.set_question(interviewer.messages[-1]["content"])
+                sm.set_question(interviewer.messages[-1]["content"] if interviewer.messages else "")
             elif cmd == "stop":
-                await notify_state("evaluating")
-                try:
-                    # Save any in-progress question/answer to the history log
-                    sm.save_to_history()
-                    
-                    avg_anx = sum(vision_data["anxieties"])/len(vision_data["anxieties"]) if vision_data["anxieties"] else 0
-                    avg_conf = sum(vision_data["confidences"])/len(vision_data["confidences"]) if vision_data["confidences"] else 0
-                    
-                    # Run synchronously blocking LLM call in a background thread
-                    loop = asyncio.get_running_loop()
-                    report = await loop.run_in_executor(
-                        None,
-                        lambda: evaluator.evaluate_final_interview(
-                            qa_history=sm.qa_history,
-                            resume_parsed=resume_parsed,
-                            preferred_companies=companies,
-                            target_level=level,
-                            avg_anxiety=avg_anx,
-                            avg_confidence=avg_conf
-                        )
-                    )
-                    
-                    await websocket.send_json({"type": "report", "report": report})
-                    
-                    # Save to database
-                    token = config.get("token", "")
-                    if token:
-                        try:
-                            import jwt
-                            from server.database import SessionLocal, InterviewSession
-                            from server.main import SECRET_KEY
-                            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-                            user_id = payload.get("user_id")
-                            if user_id:
-                                db = SessionLocal()
-                                session_record = InterviewSession(
-                                    user_id=user_id,
-                                    target_company=companies[0] if companies else "",
-                                    target_role=roles[0] if roles else "",
-                                    difficulty_level=level,
-                                    overall_score=report.get("overall_score", 0),
-                                    verdict=report.get("verdict", ""),
-                                    report_json=json.dumps(report),
-                                    qa_history=json.dumps(sm.qa_history)
-                                )
-                                db.add(session_record)
-                                db.commit()
-                                db.close()
-                        except Exception as e:
-                            print(f"Error saving to DB: {e}")
-                            
-                    await asyncio.sleep(1.0) # Give the client time to receive the report
-                except Exception as e:
-                    print(f"Error generating early report: {e}")
+                await finalize_and_send_report(early=True)
                 break
 
             elif isinstance(cmd, tuple) and cmd[0] == "vision_update":
                 _, anx, conf = cmd
                 try:
                     await websocket.send_json({"type": "vision", "anxiety": anx, "confidence": conf})
-                except:
+                except Exception:
                     pass
 
             elif cmd == "interrupt":
@@ -267,7 +323,7 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                 sm.transition(InterviewState.LISTENING)
                 await notify_state("listening")
 
-            elif cmd == "post_speech_silence":
+            elif cmd in ("post_speech_silence", "speech_complete"):
                 if not segmenter.speech_buffer:
                     continue
 
@@ -276,87 +332,37 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
 
                 await notify_state("evaluating")
 
-                # STT
                 text = await stt_engine.transcribe_async(full_audio)
+                if not text or not text.strip():
+                    await notify_transcript("You: [No clear speech detected — try speaking closer to mic or type your answer]", is_final=True)
+                    sm.transition(InterviewState.QUESTION_ASKED)
+                    await notify_state("question_asked")
+                    continue
+
                 sm.append_transcript(text)
                 await notify_transcript(text, is_final=True)
 
                 sm.finalize_answer()
-
-                # Save history BEFORE set_question overwrites it
                 final_answer = sm.final_answer
 
                 sm.transition(InterviewState.AI_SPEAKING)
-
-                # LLM & TTS
-                response_generator = interviewer.receive_answer(final_answer, current_code=sm.current_code)
+                response_generator = interviewer.receive_answer(final_answer, current_code=sm.current_code, code_lang=sm.code_lang)
                 tts_cancel_event.clear()
                 tts_state = {"spoken_text": ""}
                 await stream_tts_to_websocket(response_generator, websocket, notify_transcript, notify_state, tts_cancel_event, tts_state)
 
                 if tts_cancel_event.is_set():
-                    # Interrupted mid-sentence! Truncate history to avoid hallucination
                     interviewer.truncate_last_response(tts_state["spoken_text"])
-                    # The interrupt handler already put us into LISTENING mode, so we just break out of this command
                     continue
 
                 if not interviewer.is_active:
                     sm.transition(InterviewState.SESSION_COMPLETE)
                     await notify_state("session_complete")
-
-                    # Run Evaluator without blocking event loop
-                    avg_anx = sum(vision_data["anxieties"]) / len(vision_data["anxieties"]) if vision_data["anxieties"] else 50.0
-                    avg_conf = sum(vision_data["confidences"]) / len(vision_data["confidences"]) if vision_data["confidences"] else 50.0
-                    
-                    loop = asyncio.get_running_loop()
-                    report = await loop.run_in_executor(
-                        None,
-                        lambda: evaluator.evaluate_final_interview(
-                            qa_history=sm.qa_history,
-                            resume_parsed=resume_parsed,
-                            preferred_companies=companies,
-                            target_level=level,
-                            avg_anxiety=avg_anx,
-                            avg_confidence=avg_conf
-                        )
-                    )
-                    
-                    await websocket.send_json({"type": "report", "report": report})
-                    
-                    # Save to database
-                    token = config.get("token", "")
-                    if token:
-                        try:
-                            import jwt
-                            from server.database import SessionLocal, InterviewSession
-                            from server.main import SECRET_KEY
-                            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-                            user_id = payload.get("user_id")
-                            if user_id:
-                                db = SessionLocal()
-                                session_record = InterviewSession(
-                                    user_id=user_id,
-                                    target_company=companies[0] if companies else "",
-                                    target_role=roles[0] if roles else "",
-                                    difficulty_level=level,
-                                    overall_score=report.get("overall_score", 0),
-                                    verdict=report.get("verdict", ""),
-                                    report_json=json.dumps(report),
-                                    qa_history=json.dumps(sm.qa_history)
-                                )
-                                db.add(session_record)
-                                db.commit()
-                                db.close()
-                        except Exception as e:
-                            print(f"Error saving to DB: {e}")
-
-                    await asyncio.sleep(1.0)
+                    await finalize_and_send_report(early=False)
                     break
                 else:
-                    # Save current Q&A to history, THEN set next question
                     sm.save_to_history()
                     sm.set_question(interviewer.messages[-1]["content"])
-                    # Wait for playback_complete to transition to QUESTION_ASKED
 
             elif cmd == "force_chunk":
                 if not segmenter.speech_buffer:
@@ -364,13 +370,14 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                 full_audio = np.concatenate(segmenter.speech_buffer)
                 segmenter.speech_buffer.clear()
                 text = await stt_engine.transcribe_async(full_audio)
-                sm.append_transcript(text)
-                await notify_transcript(text, is_final=False)
+                if text and text.strip():
+                    sm.append_transcript(text)
+                    await notify_transcript(text, is_final=False)
 
             elif cmd == "no_answer_silence":
                 sm.transition(InterviewState.AI_SPEAKING)
                 await notify_state("ai_speaking")
-                response_generator = interviewer.receive_answer("...silence...", current_code=sm.current_code)
+                response_generator = interviewer.receive_answer("...silence...", current_code=sm.current_code, code_lang=sm.code_lang)
                 tts_cancel_event.clear()
                 tts_state = {"spoken_text": ""}
                 await stream_tts_to_websocket(response_generator, websocket, notify_transcript, notify_state, tts_cancel_event, tts_state)
@@ -378,18 +385,29 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                 if tts_cancel_event.is_set():
                     interviewer.truncate_last_response(tts_state["spoken_text"])
                     continue
-                # Wait for playback_complete to transition to QUESTION_ASKED
 
             elif isinstance(cmd, tuple) and cmd[0] == "text_answer":
                 text_ans = cmd[1]
-                sm.start_answer()
-                sm.append_transcript(text_ans)
-                await notify_transcript(text_ans, is_final=True)
-                sm.finalize_answer()
-                final_answer = sm.final_answer
+                await notify_state("evaluating")
+
+                if text_ans == "__REQUEST_HINT__":
+                    await notify_transcript("[Requested a Hint]", is_final=True)
+                    final_answer = "__REQUEST_HINT__"
+                elif text_ans == "__SKIP_QUESTION__":
+                    await notify_transcript("[Skipped to Next Question]", is_final=True)
+                    sm.start_answer()
+                    sm.append_transcript("[Skipped]")
+                    sm.finalize_answer()
+                    final_answer = "__SKIP_QUESTION__"
+                else:
+                    sm.start_answer()
+                    sm.append_transcript(text_ans)
+                    await notify_transcript(text_ans, is_final=True)
+                    sm.finalize_answer()
+                    final_answer = sm.final_answer
 
                 sm.transition(InterviewState.AI_SPEAKING)
-                response_generator = interviewer.receive_answer(final_answer, current_code=sm.current_code)
+                response_generator = interviewer.receive_answer(final_answer, current_code=sm.current_code, code_lang=sm.code_lang)
                 tts_cancel_event.clear()
                 tts_state = {"spoken_text": ""}
                 await stream_tts_to_websocket(response_generator, websocket, notify_transcript, notify_state, tts_cancel_event, tts_state)
@@ -401,54 +419,12 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
                 if not interviewer.is_active:
                     sm.transition(InterviewState.SESSION_COMPLETE)
                     await notify_state("session_complete")
-
-                    avg_anx = sum(vision_data["anxieties"]) / len(vision_data["anxieties"]) if vision_data["anxieties"] else 50.0
-                    avg_conf = sum(vision_data["confidences"]) / len(vision_data["confidences"]) if vision_data["confidences"] else 50.0
-                    
-                    loop = asyncio.get_running_loop()
-                    report = await loop.run_in_executor(
-                        None,
-                        lambda: evaluator.evaluate_final_interview(
-                            qa_history=sm.qa_history,
-                            resume_parsed=resume_parsed,
-                            preferred_companies=companies,
-                            target_level=level,
-                            avg_anxiety=avg_anx,
-                            avg_confidence=avg_conf
-                        )
-                    )
-                    
-                    await websocket.send_json({"type": "report", "report": report})
-                    token = config.get("token", "")
-                    if token:
-                        try:
-                            import jwt
-                            from server.database import SessionLocal, InterviewSession
-                            from server.main import SECRET_KEY
-                            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-                            user_id = payload.get("user_id")
-                            if user_id:
-                                db = SessionLocal()
-                                session_record = InterviewSession(
-                                    user_id=user_id,
-                                    target_company=companies[0] if companies else "",
-                                    target_role=roles[0] if roles else "",
-                                    difficulty_level=level,
-                                    overall_score=report.get("overall_score", 0),
-                                    verdict=report.get("verdict", ""),
-                                    report_json=json.dumps(report),
-                                    qa_history=json.dumps(sm.qa_history)
-                                )
-                                db.add(session_record)
-                                db.commit()
-                                db.close()
-                        except Exception as e:
-                            print(f"Error saving to DB: {e}")
-                    await asyncio.sleep(1.0)
+                    await finalize_and_send_report(early=False)
                     break
                 else:
-                    sm.save_to_history()
-                    sm.set_question(interviewer.messages[-1]["content"])
+                    if text_ans != "__REQUEST_HINT__":
+                        sm.save_to_history()
+                        sm.set_question(interviewer.messages[-1]["content"])
 
             elif cmd == "playback_complete":
                 if sm.current_state == InterviewState.AI_SPEAKING:
@@ -466,7 +442,8 @@ async def handle_interview_session(websocket: WebSocket, config: dict):
     )
     for p in pending:
         p.cancel()
-    vision_thread.stop()
+    if vision_thread is not None:
+        vision_thread.stop()
 
 
 async def stream_tts_to_websocket(response_generator, websocket: WebSocket, notify_transcript, notify_state, tts_cancel_event: asyncio.Event = None, tts_state: dict = None):
@@ -501,6 +478,7 @@ async def stream_tts_to_websocket(response_generator, websocket: WebSocket, noti
         if not clean_text.strip():
             return
             
+        sent_audio = False
         try:
             communicate = edge_tts.Communicate(clean_text, "en-US-ChristopherNeural")
             audio_data = bytearray()
@@ -512,10 +490,18 @@ async def stream_tts_to_websocket(response_generator, websocket: WebSocket, noti
             
             if audio_data and not (tts_cancel_event and tts_cancel_event.is_set()):
                 await websocket.send_bytes(bytes(audio_data))
+                sent_audio = True
                 # Only add to spoken_text if we successfully sent it
                 tts_state["spoken_text"] += text + " "
         except Exception as e:
             print(f"[TTS] Error: {e}")
+
+        if not sent_audio and not (tts_cancel_event and tts_cancel_event.is_set()):
+            try:
+                await websocket.send_json({"type": "tts_fallback", "text": clean_text.strip()})
+                tts_state["spoken_text"] += text + " "
+            except Exception as ws_err:
+                print(f"[TTS] Fallback send error: {ws_err}")
 
     while True:
         if tts_cancel_event and tts_cancel_event.is_set():

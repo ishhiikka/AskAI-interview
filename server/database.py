@@ -4,11 +4,19 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import datetime
 import bcrypt
 
-# Setup SQLite Database
-DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "database", "askai.db")
-os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
-
-engine = create_engine(f"sqlite:///{DB_FILE}", connect_args={"check_same_thread": False})
+# Setup Database (supports DATABASE_URL for cloud Postgres or DB_PATH / SQLite fallback)
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+else:
+    DB_FILE = os.environ.get(
+        "DB_PATH",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "database", "askai.db"),
+    )
+    os.makedirs(os.path.dirname(os.path.abspath(DB_FILE)), exist_ok=True)
+    engine = create_engine(f"sqlite:///{DB_FILE}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

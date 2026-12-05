@@ -308,6 +308,7 @@
                             <label class="block text-sm font-medium text-gray-400">LLM Backend</label>
                             <select id="llm_backend" class="mt-1 block w-full rounded bg-gray-700 border-gray-600 text-white p-2">
                                 <option value="Local (Ollama)" selected>Local (Ollama)</option>
+                                <option value="Cloud API (Groq)">Cloud API (Groq)</option>
                             </select>
                         </div>
                     </div>
@@ -353,9 +354,10 @@
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3 self-end sm:self-auto">
+                <div class="flex items-center gap-2.5 self-end sm:self-auto">
+                    <div id="session-timer" class="px-3 py-1 rounded-full bg-gray-900 border border-gray-700 text-gray-300 text-xs font-mono">00:00</div>
                     <div id="vision-badge" class="hidden px-3 py-1 rounded-full bg-indigo-900/70 border border-indigo-700 text-indigo-200 text-xs font-medium transition-all duration-300">Anxiety: --% | Conf: --%</div>
-                    <button id="stop-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-5 rounded-lg text-sm transition duration-200 shadow-md flex items-center gap-2">
+                    <button id="stop-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition duration-200 shadow-md flex items-center gap-2">
                         <span>End Interview</span>
                     </button>
                 </div>
@@ -366,16 +368,24 @@
                 <!-- Left 5 cols: Avatar, Mic Meter & Tabbed Transcripts with Text Fallback -->
                 <div class="lg:col-span-5 flex flex-col gap-4">
                     <!-- Avatar Orb, Push-to-Talk & Live Mic Meter Card -->
-                    <div class="bg-gray-800 rounded-xl p-4 flex flex-col items-center justify-between border border-gray-700 h-52 shadow-md relative overflow-hidden">
+                    <div class="bg-gray-800 rounded-xl p-4 flex flex-col items-center justify-between border border-gray-700 h-56 shadow-md relative overflow-hidden">
                         <div class="orb-container scale-75 mt-1">
                             <div id="avatar-orb" class="orb orb-idle"></div>
                         </div>
                         
-                        <!-- Push-to-Talk / Tap to Speak Button -->
-                        <div class="w-full px-2 flex flex-col gap-1.5 items-center">
-                            <button id="btn-toggle-mic" type="button" class="w-full py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95">
-                                <span id="mic-label">Click to Start Speaking</span>
-                            </button>
+                        <!-- Push-to-Talk / Tap to Speak Button + Quick Controls -->
+                        <div class="w-full px-2 flex flex-col gap-2 items-center">
+                            <div class="w-full flex gap-2">
+                                <button id="btn-toggle-mic" type="button" class="flex-1 py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95">
+                                    <span id="mic-label">Click to Start Speaking</span>
+                                </button>
+                                <button id="btn-hint" type="button" class="px-3 py-2 rounded-xl font-semibold text-xs bg-amber-600/80 hover:bg-amber-600 text-white transition cursor-pointer shrink-0" title="Ask AskAI for a subtle hint">
+                                    Get Hint
+                                </button>
+                                <button id="btn-skip" type="button" class="px-3 py-2 rounded-xl font-semibold text-xs bg-gray-700 hover:bg-gray-600 text-gray-200 transition cursor-pointer shrink-0" title="Skip to next topic">
+                                    Next Q
+                                </button>
+                            </div>
                             
                             <div class="flex items-center justify-between w-full text-[10px] text-gray-400 px-1">
                                 <span>Click to talk, click again when done</span>
@@ -439,6 +449,7 @@
                                 <option value="mysql">MySQL</option>
                                 <option value="sql">SQL</option>
                             </select>
+                            <button id="btn-reset-code" type="button" class="bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs rounded px-2.5 py-1 border border-gray-600 transition cursor-pointer">Reset</button>
                         </div>
                     </div>
                     <div id="monaco-container" class="flex-1 w-full rounded border border-gray-700 overflow-hidden min-h-[500px]"></div>
@@ -449,16 +460,34 @@
         <!-- Report Screen -->
         <div id="report-screen" class="hidden space-y-6 max-w-4xl mx-auto">
             <h2 class="text-3xl font-bold text-center text-green-400">Interview Report Card</h2>
-            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 text-center">
-                <div class="text-6xl font-bold mb-2" id="report-score">--/100</div>
-                <div class="text-xl text-gray-400" id="report-verdict">Evaluating...</div>
+            <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 text-center shadow-lg">
+                <div class="text-6xl font-extrabold text-blue-400 mb-2" id="report-score">--/100</div>
+                <div class="text-xl font-semibold text-gray-200" id="report-verdict">Evaluating...</div>
             </div>
-            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
-                <h3 class="text-xl font-semibold mb-2">Summary</h3>
-                <p id="report-summary" class="text-gray-300"></p>
+            <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-md">
+                <h3 class="text-lg font-semibold text-blue-300 mb-2">Executive Summary</h3>
+                <p id="report-summary" class="text-gray-300 text-sm leading-relaxed"></p>
             </div>
-            <button onclick="location.reload()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded">
-                Return Home
+            <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-md">
+                <h3 class="text-lg font-semibold text-gray-200 mb-4">Competency Breakdown</h3>
+                <div id="report-topic-scores" class="space-y-3"></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-gray-800 p-5 rounded-xl border border-gray-700">
+                    <h3 class="text-sm font-bold text-emerald-400 uppercase tracking-wider mb-2">Demonstrated Strengths</h3>
+                    <ul id="report-strengths" class="text-sm text-gray-300 space-y-1.5 list-disc list-inside"></ul>
+                </div>
+                <div class="bg-gray-800 p-5 rounded-xl border border-gray-700">
+                    <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider mb-2">Areas for Improvement</h3>
+                    <ul id="report-weaknesses" class="text-sm text-gray-300 space-y-1.5 list-disc list-inside"></ul>
+                </div>
+            </div>
+            <div id="report-recommendation-box" class="bg-blue-900/30 border border-blue-700 p-4 rounded-xl text-sm text-blue-200">
+                <strong class="text-blue-400">Key Recommendation: </strong>
+                <span id="report-recommendation"></span>
+            </div>
+            <button onclick="location.reload()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition shadow-md">
+                Return to Dashboard
             </button>
         </div>
 
@@ -475,7 +504,7 @@
             importScripts('https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.41.0/min/vs/base/worker/workerMain.js');
         `], { type: 'text/javascript' }));
     </script>
-    <script src="/static/app.js?v=12"></script>
+    <script src="/static/app.js?v=16"></script>
 </body>
 </html>
 

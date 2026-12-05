@@ -1,0 +1,16 @@
+venv/
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.env
+*.db
+database/*.db
+*.log
+chroma_db/
+sessions/
+.vscode/
+.idea/

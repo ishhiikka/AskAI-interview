@@ -25,13 +25,17 @@ async def get_index():
     with open(os.path.join(client_dir, "index.html"), "r", encoding="utf-8") as f:
         return f.read()
 
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from fastapi import Depends
 import jwt
 from server.database import get_db, User, InterviewSession
 
-SECRET_KEY = "super_secret_askai_key"
+SECRET_KEY = os.environ.get("JWT_SECRET", "super_secret_askai_key")
 
 class UserLogin(BaseModel):
     username: str
@@ -189,7 +193,6 @@ async def setup_interview(
             "duration": duration,
             "focus_weak": focus_weak,
             "llm_backend": llm_backend,
-            "llm_api_key": os.environ.get("GROQ_API_KEY", ""),
             "interview_type": interview_type,
             "topics": topic_list,
             "token": token

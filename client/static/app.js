@@ -19,6 +19,12 @@ let activeSources = [];
 let authToken = localStorage.getItem("askai_token") || localStorage.getItem("intervion_token") || null;
 let editor = null;
 
+// Automatically default to Groq Cloud API when served from a cloud host
+const llmBackendSelect = document.getElementById("llm_backend");
+if (llmBackendSelect && !["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    llmBackendSelect.value = "Cloud API (Groq)";
+}
+
 // Auth Logic
 document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -102,6 +108,14 @@ async function showDashboard() {
 
     try {
         const res = await fetch(`/api/history?token=${authToken}`);
+        if (res.status === 401 || res.status === 404) {
+            localStorage.removeItem("askai_token");
+            localStorage.removeItem("intervion_token");
+            authToken = null;
+            dashboardScreen.classList.add("hidden");
+            authScreen.classList.remove("hidden");
+            return;
+        }
         if (res.ok) {
             const data = await res.json();
             
@@ -267,6 +281,14 @@ if (companiesSelect && customCompanyInput) {
 setupForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     
+    // Create & unlock AudioContext inside user gesture to bypass browser autoplay restrictions
+    if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioContext.state === "suspended") {
+        try { await audioContext.resume(); } catch (err) {}
+    }
+
     // Switch to loading screen
     setupScreen.classList.add("hidden");
     loadingScreen.classList.remove("hidden");
@@ -377,14 +399,26 @@ async function startInterview(config) {
                 });
             }
 
+            const btnResetCode = document.getElementById('btn-reset-code');
+            if (btnResetCode) {
+                btnResetCode.addEventListener('click', () => {
+                    if (editor) {
+                        const curLang = langSelect ? langSelect.value : 'python';
+                        editor.setValue(langTemplates[curLang] || "");
+                    }
+                });
+            }
+
             // Send code updates over WS when user types (debounced)
             let typingTimer;
             editor.onDidChangeModelContent(() => {
                 clearTimeout(typingTimer);
                 typingTimer = setTimeout(() => {
                     if (ws && ws.readyState === WebSocket.OPEN) {
+                        const curLang = langSelect ? langSelect.value : 'python';
                         ws.send(JSON.stringify({
                             type: "code_update",
+                            language: curLang,
                             code: editor.getValue()
                         }));
                     }
@@ -393,18 +427,39 @@ async function startInterview(config) {
         });
     }
 
-    // Setup AudioContext for playback
-    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    // Ensure AudioContext exists and start session timer
+    if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    let sessionSeconds = 0;
+    const timerEl = document.getElementById("session-timer");
+    if (window._sessionTimerInterval) clearInterval(window._sessionTimerInterval);
+    window._sessionTimerInterval = setInterval(() => {
+        if (isFinished) {
+            clearInterval(window._sessionTimerInterval);
+            return;
+        }
+        sessionSeconds++;
+        const mins = String(Math.floor(sessionSeconds / 60)).padStart(2, "0");
+        const secs = String(sessionSeconds % 60).padStart(2, "0");
+        if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+    }, 1000);
     
     // Connect WebSocket
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     ws = new WebSocket(`${protocol}//${window.location.host}/api/interview`);
     
+    let wsKeepAlive = null;
     ws.onopen = async () => {
         statusBadge.textContent = "Analyzing Resume & Formulating Strategy...";
         statusBadge.className = "px-3 py-1 rounded-full bg-purple-600 text-white text-sm font-semibold animate-pulse";
         // Send config
         ws.send(JSON.stringify(config));
+        wsKeepAlive = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "ping" }));
+            }
+        }, 25000);
         
         // Setup Mic
         try {
@@ -428,10 +483,10 @@ async function startInterview(config) {
                 isMicActive = active;
                 if (btnToggleMic) {
                     if (isMicActive) {
-                        btnToggleMic.className = "w-full py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-red-600 hover:bg-red-700 text-white cursor-pointer active:scale-95 animate-pulse border border-red-400";
+                        btnToggleMic.className = "flex-1 py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-red-600 hover:bg-red-700 text-white cursor-pointer active:scale-95 animate-pulse border border-red-400";
                         if (micLabel) micLabel.textContent = "Done Speaking (Click when finished)";
                     } else {
-                        btnToggleMic.className = "w-full py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95";
+                        btnToggleMic.className = "flex-1 py-2 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-md flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95";
                         if (micLabel) micLabel.textContent = "Click to Start Speaking";
                         for (let b = 1; b <= 5; b++) {
                             const el = document.getElementById(`audio-bar-${b}`);
@@ -456,9 +511,15 @@ async function startInterview(config) {
             }
             window.setMicState = setMicState;
 
-            function handleMicToggle() {
+            async function handleMicToggle() {
+                if (audioContext && audioContext.state === "suspended") {
+                    try { await audioContext.resume(); } catch (err) {}
+                }
                 if (!isMicActive) {
                     setMicState(true);
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: "start_speaking" }));
+                    }
                 } else {
                     setMicState(false);
                     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -472,6 +533,25 @@ async function startInterview(config) {
             }
             if (btnInputMic) {
                 btnInputMic.onclick = handleMicToggle;
+            }
+
+            const btnHint = document.getElementById("btn-hint");
+            if (btnHint) {
+                btnHint.onclick = () => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: "request_hint" }));
+                    }
+                };
+            }
+
+            const btnSkip = document.getElementById("btn-skip");
+            if (btnSkip) {
+                btnSkip.onclick = () => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        setMicState(false);
+                        ws.send(JSON.stringify({ type: "skip_question" }));
+                    }
+                };
             }
 
             // Audio Analyser for Real-time Mic Meter
@@ -562,33 +642,50 @@ async function startInterview(config) {
     };
     
     let expectingPlaybackComplete = false;
+    let activeFallbackUtterances = 0;
+
+    function maybeNotifyPlaybackComplete() {
+        if (activeSources.length === 0 && activeFallbackUtterances === 0 && expectingPlaybackComplete) {
+            expectingPlaybackComplete = false;
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({type: "playback_complete"}));
+            }
+        }
+    }
 
     ws.onmessage = async (event) => {
         if (event.data instanceof Blob) {
             // Received TTS Audio
+            if (audioContext && audioContext.state === "suspended") {
+                try { await audioContext.resume(); } catch (err) {}
+            }
             const arrayBuffer = await event.data.arrayBuffer();
-            audioContext.decodeAudioData(arrayBuffer, (buffer) => {
-                const source = audioContext.createBufferSource();
-                source.buffer = buffer;
-                source.connect(audioContext.destination);
-                
-                const currentTime = audioContext.currentTime;
-                if (nextPlayTime < currentTime) {
-                    nextPlayTime = currentTime + 0.1;
-                }
-                
-                source.start(nextPlayTime);
-                nextPlayTime += buffer.duration;
-                
-                activeSources.push(source);
-                source.onended = () => {
-                    activeSources = activeSources.filter(s => s !== source);
-                    if (activeSources.length === 0 && expectingPlaybackComplete) {
-                        expectingPlaybackComplete = false;
-                        ws.send(JSON.stringify({type: "playback_complete"}));
+            audioContext.decodeAudioData(
+                arrayBuffer,
+                (buffer) => {
+                    const source = audioContext.createBufferSource();
+                    source.buffer = buffer;
+                    source.connect(audioContext.destination);
+                    
+                    const currentTime = audioContext.currentTime;
+                    if (nextPlayTime < currentTime) {
+                        nextPlayTime = currentTime + 0.1;
                     }
-                };
-            });
+                    
+                    source.start(nextPlayTime);
+                    nextPlayTime += buffer.duration;
+                    
+                    activeSources.push(source);
+                    source.onended = () => {
+                        activeSources = activeSources.filter(s => s !== source);
+                        maybeNotifyPlaybackComplete();
+                    };
+                },
+                (decodeErr) => {
+                    console.warn("Audio decode skipped:", decodeErr);
+                    maybeNotifyPlaybackComplete();
+                }
+            );
             return;
         }
         
@@ -599,8 +696,30 @@ async function startInterview(config) {
             addTranscript(msg.text, msg.is_final);
         } else if (msg.type === "report") {
             showReport(msg.report);
+        } else if (msg.type === "tts_fallback") {
+            if ("speechSynthesis" in window && msg.text && msg.text.trim()) {
+                const utterance = new SpeechSynthesisUtterance(msg.text.trim());
+                utterance.lang = "en-US";
+                utterance.rate = 1.02;
+                const voices = window.speechSynthesis.getVoices();
+                const preferred = voices.find(v => v.lang.startsWith("en") && /Christopher|Guy|Andrew|Aria|Jenny|Natural|Google US English|Microsoft/i.test(v.name))
+                    || voices.find(v => v.lang.startsWith("en"));
+                if (preferred) utterance.voice = preferred;
+                activeFallbackUtterances += 1;
+                const finishUtterance = () => {
+                    activeFallbackUtterances = Math.max(0, activeFallbackUtterances - 1);
+                    maybeNotifyPlaybackComplete();
+                };
+                utterance.onend = finishUtterance;
+                utterance.onerror = finishUtterance;
+                window.speechSynthesis.speak(utterance);
+            }
         } else if (msg.type === "interrupt") {
             expectingPlaybackComplete = false;
+            activeFallbackUtterances = 0;
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
             activeSources.forEach(s => {
                 try { s.stop(); } catch (e) {}
             });
@@ -626,7 +745,7 @@ async function startInterview(config) {
                 }
             }
         } else if (msg.type === "tts_complete") {
-            if (activeSources.length === 0) {
+            if (activeSources.length === 0 && activeFallbackUtterances === 0) {
                 ws.send(JSON.stringify({type: "playback_complete"}));
             } else {
                 expectingPlaybackComplete = true;
@@ -634,9 +753,16 @@ async function startInterview(config) {
         }
     };
     ws.onclose = () => {
+        if (wsKeepAlive) {
+            clearInterval(wsKeepAlive);
+            wsKeepAlive = null;
+        }
         statusBadge.textContent = "Disconnected";
         statusBadge.className = "px-3 py-1 rounded-full bg-gray-600 text-white text-sm";
         if (mediaRecorder) mediaRecorder.stop();
+        if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+        }
         
         // Show disconnected banner only if not gracefully finished
         if (!isFinished) {
@@ -678,7 +804,7 @@ function setOrbState(state) {
     }
 }
 
-let interviewTurn = 1;
+let interviewTurn = 0;
 const interviewStages = [
     "Intro & Technical Foundations",
     "Data Structures & Core CS Probe",
@@ -695,7 +821,7 @@ function updateTurnProgress(turn) {
     const stageLabel = document.getElementById("interview-stage-label");
     const progressBar = document.getElementById("interview-progress-bar");
     
-    if (turnLabel) turnLabel.textContent = `Turn ${Math.min(5, turn)} / 5`;
+    if (turnLabel) turnLabel.textContent = `Turn ${Math.min(5, Math.max(1, turn))} / 5`;
     if (stageLabel) stageLabel.textContent = `Phase: ${stageName}`;
     if (progressBar) {
         const pct = Math.min(100, Math.max(20, Math.round((turn / 5) * 100)));
@@ -707,8 +833,11 @@ function updateTurnProgress(turn) {
 const textAnswerForm = document.getElementById("text-answer-form");
 const textAnswerInput = document.getElementById("text-answer-input");
 if (textAnswerForm && textAnswerInput) {
-    textAnswerForm.addEventListener("submit", (e) => {
+    textAnswerForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (audioContext && audioContext.state === "suspended") {
+            try { await audioContext.resume(); } catch (err) {}
+        }
         const val = textAnswerInput.value.trim();
         if (val && ws && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({
@@ -727,7 +856,7 @@ function addTranscript(text, isFinal) {
     if (!text.trim()) return;
     
     const isAI = text.startsWith("AI:");
-    const cleanText = text.replace(/[*_`~#\[\]]/g, "").replace(/AI:/g, "").replace(/You:/g, "").trim();
+    const cleanText = text.replace(/[*_`~#]/g, "").replace(/^(AI:|You:)\s*/i, "").trim();
     const targetBoxId = isAI ? "transcript-interviewer" : "transcript-you";
     const targetBox = document.getElementById(targetBoxId);
     
@@ -783,12 +912,55 @@ document.getElementById("tab-you").addEventListener("click", (e) => {
 
 function showReport(report) {
     isFinished = true;
+    if (window._sessionTimerInterval) clearInterval(window._sessionTimerInterval);
     document.getElementById("interview-screen").classList.add("hidden");
     reportScreen.classList.remove("hidden");
     
     document.getElementById("report-score").textContent = `${report.overall_score || 0}/100`;
     document.getElementById("report-verdict").textContent = report.verdict || "Complete";
     document.getElementById("report-summary").textContent = report.summary || "";
+
+    const topicBox = document.getElementById("report-topic-scores");
+    if (topicBox) {
+        topicBox.innerHTML = "";
+        const scores = report.topic_scores || {};
+        Object.entries(scores).forEach(([topic, val]) => {
+            const pct = Math.max(0, Math.min(100, Number(val) || 0));
+            const color = pct >= 75 ? "bg-emerald-500" : (pct >= 50 ? "bg-amber-500" : "bg-red-500");
+            const row = document.createElement("div");
+            row.innerHTML = `
+                <div class="flex justify-between text-xs text-gray-300 mb-1">
+                    <span class="font-medium">${topic}</span>
+                    <span class="font-mono font-semibold">${pct}/100</span>
+                </div>
+                <div class="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
+                    <div class="${color} h-2 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                </div>
+            `;
+            topicBox.appendChild(row);
+        });
+    }
+
+    const strEl = document.getElementById("report-strengths");
+    if (strEl) {
+        strEl.innerHTML = "";
+        const items = report.strengths || [];
+        if (items.length === 0) strEl.innerHTML = "<li>Completed interview round.</li>";
+        else items.forEach(s => { const li = document.createElement("li"); li.textContent = s; strEl.appendChild(li); });
+    }
+
+    const weakEl = document.getElementById("report-weaknesses");
+    if (weakEl) {
+        weakEl.innerHTML = "";
+        const items = report.weaknesses || [];
+        if (items.length === 0) weakEl.innerHTML = "<li>Continue practicing edge cases.</li>";
+        else items.forEach(w => { const li = document.createElement("li"); li.textContent = w; weakEl.appendChild(li); });
+    }
+
+    const recEl = document.getElementById("report-recommendation");
+    if (recEl) {
+        recEl.textContent = report.key_recommendation || "Review your Q&A transcript and practice timed coding explanations.";
+    }
 }
 
 stopBtn.addEventListener("click", () => {

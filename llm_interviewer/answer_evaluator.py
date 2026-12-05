@@ -1,9 +1,19 @@
+import os
+import re
 import requests
 import json
 import threading
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
-MODEL_NAME = "qwen2.5:latest"
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+MODEL_NAME = "llama3.2:latest"
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+
+
+def _parse_json_response(content: str) -> dict:
+    """Extracts JSON object cleanly even when wrapped in <think> tags or markdown fences."""
+    cleaned = re.sub(r'<think>.*?</think>', '', content or "", flags=re.DOTALL).strip()
+    match = re.search(r'\{.*\}', cleaned, re.DOTALL)
+    return json.loads(match.group(0) if match else cleaned)
 
 class AnswerEvaluator:
     def __init__(self, db_conn=None, llm_backend="Local (Ollama)", api_key=""):
@@ -43,18 +53,17 @@ You must respond with ONLY a valid JSON object matching this exact schema:
 If the candidate's answer is very short, missing key details, or they seem stuck, set status to "MIDWAY". Otherwise set to "COMPLETE"."""
 
         if self.llm_backend == "Cloud API (Groq)":
-            import os
             api_key = self.api_key or os.environ.get("GROQ_API_KEY")
             if not api_key:
                 return {"technical_score": 5, "communication_score": 5, "feedback": "Missing Groq API Key.", "status": "COMPLETE"}
             try:
                 res = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
-                    json={"model": "openai/gpt-oss-120b", "messages": [{"role": "user", "content": prompt}], "temperature": 0.2},
+                    json={"model": GROQ_MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0.2},
                     headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, timeout=20
                 )
                 res.raise_for_status()
-                return json.loads(res.json()["choices"][0]["message"]["content"])
+                return _parse_json_response(res.json()["choices"][0]["message"]["content"])
             except Exception as e:
                 print(f"[EVALUATOR CLOUD ERROR] {e}")
                 return {"technical_score": 5, "communication_score": 5, "feedback": "API Error.", "status": "COMPLETE"}
@@ -73,21 +82,13 @@ If the candidate's answer is very short, missing key details, or they seem stuck
             response.raise_for_status()
             data = response.json()
             content = data.get("message", {}).get("content", "{}")
-            
-            # Robust JSON extraction handling Qwen's <think> tags and markdown blocks
-            import re
-            content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
-            match = re.search(r'\{.*\}', content, re.DOTALL)
-            if match:
-                return json.loads(match.group(0))
-            return json.loads(content)
+            return _parse_json_response(content)
         except requests.exceptions.ConnectionError:
-            import os
             api_key = os.environ.get("GROQ_API_KEY")
             if api_key:
                 fallback_url = "https://api.groq.com/openai/v1/chat/completions"
                 fallback_payload = {
-                    "model": "openai/gpt-oss-120b",
+                    "model": GROQ_MODEL,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.2
                 }
@@ -95,7 +96,7 @@ If the candidate's answer is very short, missing key details, or they seem stuck
                 try:
                     res = requests.post(fallback_url, json=fallback_payload, headers=headers, timeout=20)
                     res.raise_for_status()
-                    return json.loads(res.json()["choices"][0]["message"]["content"])
+                    return _parse_json_response(res.json()["choices"][0]["message"]["content"])
                 except Exception as e:
                     print(f"[EVALUATOR FALLBACK ERROR] {e}")
             print("[EVALUATOR ERROR] Connection to Ollama failed, and no GROQ fallback was available.")
@@ -196,18 +197,17 @@ You MUST respond with ONLY a valid JSON object matching this exact schema:
             }
 
         if self.llm_backend == "Cloud API (Groq)":
-            import os
             api_key = self.api_key or os.environ.get("GROQ_API_KEY")
             if not api_key:
                 return get_fallback_report("Missing Groq API Key")
             try:
                 res = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
-                    json={"model": "openai/gpt-oss-120b", "messages": [{"role": "user", "content": prompt}], "temperature": 0.2},
+                    json={"model": GROQ_MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0.2},
                     headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, timeout=45
                 )
                 res.raise_for_status()
-                return json.loads(res.json()["choices"][0]["message"]["content"])
+                return _parse_json_response(res.json()["choices"][0]["message"]["content"])
             except Exception as e:
                 print(f"[EVALUATOR CLOUD ERROR] {e}")
                 return get_fallback_report("Cloud API Error")
@@ -216,6 +216,7 @@ You MUST respond with ONLY a valid JSON object matching this exact schema:
             "model": MODEL_NAME,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
+            "keep_alive": "30m",
             "options": {
                 "temperature": 0.2,
                 "num_ctx": 2048,
@@ -229,25 +230,15 @@ You MUST respond with ONLY a valid JSON object matching this exact schema:
             response.raise_for_status()
             data = response.json()
             content = data.get("message", {}).get("content", "{}")
-            
-            # Robust JSON extraction handling Qwen's <think> tags and markdown blocks
-            import re
-            content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
-            match = re.search(r'\{.*\}', content, re.DOTALL)
-            if match:
-                report = json.loads(match.group(0))
-            else:
-                report = json.loads(content)
-                
+            report = _parse_json_response(content)
             print(f"[EVALUATOR] Final evaluation complete -> Score: {report.get('overall_score')}/100 | Verdict: {report.get('verdict')}")
             return report
         except requests.exceptions.ConnectionError:
-            import os
             api_key = os.environ.get("GROQ_API_KEY")
             if api_key:
                 fallback_url = "https://api.groq.com/openai/v1/chat/completions"
                 fallback_payload = {
-                    "model": "openai/gpt-oss-120b",
+                    "model": GROQ_MODEL,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.2
                 }
@@ -255,7 +246,7 @@ You MUST respond with ONLY a valid JSON object matching this exact schema:
                 try:
                     res = requests.post(fallback_url, json=fallback_payload, headers=headers, timeout=45)
                     res.raise_for_status()
-                    report = json.loads(res.json()["choices"][0]["message"]["content"])
+                    report = _parse_json_response(res.json()["choices"][0]["message"]["content"])
                     print(f"[EVALUATOR] Final evaluation complete (GROQ Fallback) -> Score: {report.get('overall_score')}/100")
                     return report
                 except Exception as e:

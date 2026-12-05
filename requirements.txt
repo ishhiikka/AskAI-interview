@@ -4,6 +4,7 @@ protobuf==4.25.3
 
 # Database & Authentication
 sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.9
 bcrypt>=4.0.0
 PyJWT>=2.8.0
 
@@ -17,11 +18,12 @@ mediapipe==0.10.14
 
 # Speech-to-Text & Text-to-Speech Engines
 faster-whisper>=1.0.3
-edge-tts>=6.1.10
+edge-tts>=7.4.2
 soundfile>=0.12.1
 
 # Neural Inference & Network
 torch>=2.0.0
+torchaudio>=2.0.0
 requests>=2.31.0
 Pillow>=10.0.0
 

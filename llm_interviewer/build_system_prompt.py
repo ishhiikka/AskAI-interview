@@ -31,7 +31,7 @@ def build_interviewer_system_prompt(
     quant_firms = ["de shaw", "citadel", "two sigma", "jane street", "jump trading", "tower research", "arcesium", "worldquant", "trexquant", "goldman sachs", "morgan stanley"]
     faang_firms = ["google", "meta", "apple", "amazon", "microsoft", "netflix", "nvidia", "uber"]
     
-    is_quant = any(any(q in comp.lower() for q in preferred_companies) for comp in preferred_companies)
+    is_quant = any(any(q in comp.lower() for q in quant_firms) for comp in preferred_companies)
     is_faang = any(any(f in comp.lower() for f in faang_firms) for comp in preferred_companies)
 
     level_lower = target_level.lower()
